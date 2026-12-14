@@ -1,11 +1,22 @@
-import { CalendarDays, Check, Pencil, Trash2 } from "lucide-react";
-import type { Quest } from "../types";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarDays,
+  Check,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+import { CATEGORY_DETAILS, type Quest } from "../types";
 
 type QuestItemProps = {
   quest: Quest;
   onToggle: (quest: Quest) => void;
   onEdit: (quest: Quest) => void;
   onDelete: (quest: Quest) => void;
+  onMove: (direction: -1 | 1) => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  showCategory: boolean;
 };
 
 function formatDueDate(value: string) {
@@ -28,6 +39,10 @@ export default function QuestItem({
   onToggle,
   onEdit,
   onDelete,
+  onMove,
+  canMoveUp,
+  canMoveDown,
+  showCategory,
 }: QuestItemProps) {
   const isOverdue = !quest.completed && quest.due_date
     ? quest.due_date < getLocalDate()
@@ -57,6 +72,11 @@ export default function QuestItem({
         {quest.description && (
           <span className="quest-item-description">{quest.description}</span>
         )}
+        {showCategory && (
+          <span className="quest-category-label">
+            {CATEGORY_DETAILS[quest.category].label}
+          </span>
+        )}
         {quest.due_date && (
           <span className={`quest-due-date${isOverdue ? " is-overdue" : ""}`}>
             <CalendarDays size={14} aria-hidden="true" />
@@ -66,6 +86,26 @@ export default function QuestItem({
         )}
       </button>
       <div className="quest-item-actions">
+        <button
+          className="icon-button reorder-button"
+          type="button"
+          onClick={() => onMove(-1)}
+          aria-label={`Move ${quest.title} up`}
+          title="Move up"
+          disabled={!canMoveUp}
+        >
+          <ArrowUp size={16} />
+        </button>
+        <button
+          className="icon-button reorder-button"
+          type="button"
+          onClick={() => onMove(1)}
+          aria-label={`Move ${quest.title} down`}
+          title="Move down"
+          disabled={!canMoveDown}
+        >
+          <ArrowDown size={16} />
+        </button>
         <button
           className="icon-button"
           type="button"

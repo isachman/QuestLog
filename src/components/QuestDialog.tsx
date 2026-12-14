@@ -23,6 +23,7 @@ export default function QuestDialog({
 }: QuestDialogProps) {
   const [title, setTitle] = useState(quest?.title ?? "");
   const [description, setDescription] = useState(quest?.description ?? "");
+  const [location, setLocation] = useState(quest?.location ?? "");
   const [category, setCategory] = useState<QuestCategory>(
     quest?.category ?? defaultCategory,
   );
@@ -50,6 +51,7 @@ export default function QuestDialog({
           title: title.trim(),
           description: description.trim() || null,
           category,
+          location: location.trim() || null,
           due_date: dateEnabled && dueDate ? dueDate : null,
         },
         quest?.id,
@@ -122,6 +124,15 @@ export default function QuestDialog({
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Add a few details..."
+            />
+          </label>
+          <label>
+            Location <span className="optional-label">Optional</span>
+            <input
+              maxLength={120}
+              value={location}
+              onChange={(event) => setLocation(event.target.value)}
+              placeholder="e.g. Home, Work, or Downtown"
             />
           </label>
           <label>

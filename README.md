@@ -7,7 +7,7 @@ A React + TypeScript quest log for Windows and Android. Tasks are grouped into:
 - **Contracts** - optional things you could do
 - **Treasure Hunt** - your wishlist
 
-The interface is intentionally black and white for this first pass. Add a quest, set an optional due date, add notes, search, edit, complete, or delete it.
+The interface is intentionally black and white for this first pass. Add a quest, set an optional due date and location, group quests by type or location, reorder quests within their group, add notes, search, edit, complete, or delete them.
 
 ## Run locally
 
@@ -24,8 +24,9 @@ Without Supabase credentials the app opens in **Local preview** mode. Example qu
 
 1. Create a Supabase project on its free plan.
 2. In the Supabase SQL editor, run [`supabase/migrations/20261208000000_create_quests.sql`](./supabase/migrations/20261208000000_create_quests.sql).
-3. Copy `.env.example` to `.env.local` and fill in the project URL and publishable/anon key from the Supabase project settings.
-4. Restart the dev server. Create an account in Questing, then sign in on your other devices.
+3. If the quests table already exists, also run [`supabase/migrations/20261208010000_add_quest_location_and_order.sql`](./supabase/migrations/20261208010000_add_quest_location_and_order.sql).
+4. Copy `.env.example` to `.env.local` and fill in the project URL and publishable/anon key from the Supabase project settings.
+5. Restart the dev server. Create an account in Questing, then sign in on your other devices.
 
 Row-level security restricts quest access to the signed-in owner. Do not put a Supabase service-role key in the browser app.
 

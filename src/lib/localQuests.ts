@@ -9,7 +9,9 @@ const previewQuests: Quest[] = [
     title: "Plan the next chapter",
     description: "Break a big goal into a few manageable steps.",
     category: "main",
+    location: null,
     due_date: null,
+    sort_order: 0,
     completed: false,
     created_at: "2026-01-01T12:00:00.000Z",
     updated_at: "2026-01-01T12:00:00.000Z",
@@ -20,7 +22,9 @@ const previewQuests: Quest[] = [
     title: "Reply to that message",
     description: "A quick one to get off the list today.",
     category: "side",
+    location: null,
     due_date: null,
+    sort_order: 0,
     completed: false,
     created_at: "2026-01-01T12:00:00.000Z",
     updated_at: "2026-01-01T12:00:00.000Z",
@@ -31,7 +35,9 @@ const previewQuests: Quest[] = [
     title: "Try a new recipe",
     description: null,
     category: "contract",
+    location: null,
     due_date: null,
+    sort_order: 0,
     completed: false,
     created_at: "2026-01-01T12:00:00.000Z",
     updated_at: "2026-01-01T12:00:00.000Z",
@@ -42,7 +48,9 @@ const previewQuests: Quest[] = [
     title: "Weekend getaway",
     description: "A place to keep ideas for later.",
     category: "treasure",
+    location: null,
     due_date: null,
+    sort_order: 0,
     completed: false,
     created_at: "2026-01-01T12:00:00.000Z",
     updated_at: "2026-01-01T12:00:00.000Z",
@@ -77,6 +85,12 @@ function isQuest(value: unknown): value is Quest {
     typeof quest.completed === "boolean" &&
     (quest.user_id === null || typeof quest.user_id === "string") &&
     (quest.description === null || typeof quest.description === "string") &&
+    (quest.location === undefined ||
+      quest.location === null ||
+      typeof quest.location === "string") &&
+    (quest.sort_order === undefined ||
+      (typeof quest.sort_order === "number" &&
+        Number.isInteger(quest.sort_order))) &&
     (quest.due_date === null || isDateString(quest.due_date)) &&
     typeof quest.created_at === "string" &&
     typeof quest.updated_at === "string"
@@ -95,7 +109,20 @@ export function readLocalQuests(): { quests: Quest[]; error: string | null } {
         error: "Saved local quests could not be read. Add a new quest to continue.",
       };
     }
-    return { quests: parsed, error: null };
+    return {
+      quests: parsed.map((value, index) => {
+        const quest = value as Quest & {
+          location?: string | null;
+          sort_order?: number;
+        };
+        return {
+          ...quest,
+          location: quest.location ?? null,
+          sort_order: quest.sort_order ?? index,
+        };
+      }),
+      error: null,
+    };
   } catch {
     return {
       quests: [],

@@ -14,7 +14,9 @@ export type Quest = {
   title: string;
   description: string | null;
   category: QuestCategory;
+  location: string | null;
   due_date: string | null;
+  sort_order: number;
   completed: boolean;
   created_at: string;
   updated_at: string;
@@ -24,7 +26,7 @@ type DatabaseQuest = Omit<Quest, "user_id"> & { user_id: string };
 
 export type QuestInput = Pick<
   Quest,
-  "title" | "description" | "category" | "due_date"
+  "title" | "description" | "category" | "location" | "due_date"
 >;
 
 export const CATEGORY_DETAILS: Record<
@@ -48,7 +50,9 @@ export type Database = {
           title: string;
           description?: string | null;
           category: QuestCategory;
+          location?: string | null;
           due_date?: string | null;
+          sort_order?: number;
           completed?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -59,7 +63,9 @@ export type Database = {
           title?: string;
           description?: string | null;
           category?: QuestCategory;
+          location?: string | null;
           due_date?: string | null;
+          sort_order?: number;
           completed?: boolean;
           created_at?: string;
           updated_at?: string;

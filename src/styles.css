@@ -421,6 +421,25 @@ textarea:focus-visible {
   outline: none;
 }
 
+.grouping-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #777;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.grouping-field select {
+  min-height: 36px;
+  padding: 0 25px 0 9px;
+  border: 1px solid #292929;
+  border-radius: 5px;
+  background: #050505;
+  color: #ddd;
+  font-size: 10px;
+}
+
 .search-clear {
   display: inline-grid;
   width: 22px;
@@ -603,6 +622,16 @@ textarea:focus-visible {
   line-height: 1.5;
 }
 
+.quest-category-label {
+  width: fit-content;
+  margin-top: 2px;
+  padding: 3px 6px;
+  border: 1px solid #282828;
+  border-radius: 3px;
+  color: #888;
+  font-size: 9px;
+}
+
 .quest-due-date {
   display: inline-flex;
   align-items: center;
@@ -630,6 +659,11 @@ textarea:focus-visible {
 .quest-item:hover .quest-item-actions,
 .quest-item:focus-within .quest-item-actions {
   opacity: 1;
+}
+
+.reorder-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.3;
 }
 
 .empty-state {
@@ -976,6 +1010,10 @@ textarea:focus-visible {
 
   .search-field {
     width: 100%;
+  }
+
+  .grouping-field {
+    align-self: flex-start;
   }
 
   .board-toolbar {

@@ -24,6 +24,7 @@ import {
 } from "./types";
 
 type QuestStatus = "active" | "completed";
+type QuestGrouping = "category" | "location";
 
 const categoryOrder = [...QUEST_CATEGORIES];
 
@@ -41,6 +42,7 @@ export default function App() {
   const userIdRef = useRef<string | null>(null);
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [status, setStatus] = useState<QuestStatus>("active");
+  const [grouping, setGrouping] = useState<QuestGrouping>("category");
   const [search, setSearch] = useState("");
   const [dialogQuest, setDialogQuest] = useState<Quest | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -89,6 +91,7 @@ export default function App() {
     void supabase
       .from("quests")
       .select("*")
+      .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false })
       .then(({ data, error }) => {
         if (!active) return;
@@ -113,17 +116,48 @@ export default function App() {
 
   const visibleQuests = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase();
-    return quests.filter((quest) => {
-      const matchesCategory = category === "all" || quest.category === category;
-      const matchesStatus =
-        status === "active" ? !quest.completed : quest.completed;
-      const matchesSearch =
-        !normalizedSearch ||
-        quest.title.toLocaleLowerCase().includes(normalizedSearch) ||
-        quest.description?.toLocaleLowerCase().includes(normalizedSearch);
-      return matchesCategory && matchesStatus && matchesSearch;
-    });
+    return quests
+      .filter((quest) => {
+        const matchesCategory =
+          category === "all" || quest.category === category;
+        const matchesStatus =
+          status === "active" ? !quest.completed : quest.completed;
+        const matchesSearch =
+          !normalizedSearch ||
+          quest.title.toLocaleLowerCase().includes(normalizedSearch) ||
+          quest.description?.toLocaleLowerCase().includes(normalizedSearch);
+        return matchesCategory && matchesStatus && matchesSearch;
+      })
+      .sort(
+        (left, right) =>
+          left.sort_order - right.sort_order ||
+          right.created_at.localeCompare(left.created_at),
+      );
   }, [category, quests, search, status]);
+
+  const questGroups = useMemo(() => {
+    if (grouping === "location") {
+      const groups = new Map<string, Quest[]>();
+      for (const quest of visibleQuests) {
+        const key = quest.location?.trim().toLocaleLowerCase() ?? "";
+        groups.set(key, [...(groups.get(key) ?? []), quest]);
+      }
+      return [...groups.entries()]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, items]) => ({
+          key: `location-${key}`,
+          label: key ? items[0].location!.trim() : "No location",
+          items,
+        }));
+    }
+
+    const categories = category === "all" ? categoryOrder : [category];
+    return categories.map((item) => ({
+      key: item,
+      label: CATEGORY_DETAILS[item].label,
+      items: visibleQuests.filter((quest) => quest.category === item),
+    }));
+  }, [category, grouping, visibleQuests]);
 
   const categoryCounts = useMemo(() => {
     return QUEST_CATEGORIES.reduce<Record<QuestCategory, number>>(
@@ -139,9 +173,6 @@ export default function App() {
 
   const activeCount = quests.filter((quest) => !quest.completed).length;
   const completedCount = quests.filter((quest) => quest.completed).length;
-  const selectedCategories =
-    category === "all" ? categoryOrder : [category];
-
   async function authenticate(
     mode: "sign-in" | "create-account",
     email: string,
@@ -188,7 +219,17 @@ export default function App() {
 
       const { data, error } = await supabase
         .from("quests")
-        .insert({ ...input, user_id: user.id })
+        .insert({
+          ...input,
+          user_id: user.id,
+          sort_order:
+            Math.max(
+              -1,
+              ...quests
+                .filter((quest) => quest.category === input.category)
+                .map((quest) => quest.sort_order),
+            ) + 1,
+        })
         .select("*")
         .single();
       if (error) return `Could not add quest: ${error.message}`;
@@ -212,12 +253,73 @@ export default function App() {
         id: crypto.randomUUID(),
         user_id: null,
         completed: false,
+        sort_order:
+          Math.max(
+            -1,
+            ...quests
+              .filter((quest) => quest.category === input.category)
+              .map((quest) => quest.sort_order),
+          ) + 1,
         created_at: now,
         updated_at: now,
       },
       ...current,
     ]);
     return null;
+  }
+
+  async function moveQuest(
+    quest: Quest,
+    groupItems: Quest[],
+    direction: -1 | 1,
+  ) {
+    const index = groupItems.findIndex((item) => item.id === quest.id);
+    const neighbor = groupItems[index + direction];
+    if (!neighbor) return;
+
+    setMessage(null);
+    const updatedAt = new Date().toISOString();
+    const nextQuests = quests.map((item) => {
+      if (item.id === quest.id) {
+        return { ...item, sort_order: neighbor.sort_order, updated_at: updatedAt };
+      }
+      if (item.id === neighbor.id) {
+        return { ...item, sort_order: quest.sort_order, updated_at: updatedAt };
+      }
+      return item;
+    });
+
+    if (supabase) {
+      const updates = await Promise.all([
+        supabase
+          .from("quests")
+          .update({ sort_order: neighbor.sort_order, updated_at: updatedAt })
+          .eq("id", quest.id),
+        supabase
+          .from("quests")
+          .update({ sort_order: quest.sort_order, updated_at: updatedAt })
+          .eq("id", neighbor.id),
+      ]);
+      const failedUpdate = updates.find((result) => result.error);
+      if (failedUpdate?.error) {
+        setMessage(`Could not reorder quests: ${failedUpdate.error.message}`);
+        const { data, error } = await supabase
+          .from("quests")
+          .select("*")
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false });
+        if (error) {
+          setMessage(
+            `Could not reorder quests: ${failedUpdate.error.message}. Could not refresh quests: ${error.message}`,
+          );
+        } else {
+          setQuests(data ?? []);
+        }
+        return;
+      }
+    }
+
+    setQuests(nextQuests);
   }
 
   async function toggleQuest(quest: Quest) {
@@ -455,6 +557,21 @@ export default function App() {
                 </button>
               )}
             </label>
+            <label className="grouping-field">
+              <span>Group by</span>
+              <select
+                value={grouping}
+                onChange={(event) =>
+                  setGrouping(
+                    event.target.value === "location" ? "location" : "category",
+                  )
+                }
+                aria-label="Group quests by"
+              >
+                <option value="category">Quest type</option>
+                <option value="location">Location</option>
+              </select>
+            </label>
           </div>
 
           <div className="board-toolbar">
@@ -514,33 +631,45 @@ export default function App() {
             </div>
           ) : (
             <div className="quest-sections">
-              {selectedCategories.map((item) => {
-                const items = visibleQuests.filter(
-                  (quest) => quest.category === item,
-                );
-                if (category === "all" && items.length === 0) return null;
-
+              {questGroups.map((group) => {
+                if (grouping === "category" && category === "all" && group.items.length === 0) return null;
                 return (
-                  <section className="quest-section" key={item}>
-                    {category === "all" && (
+                  <section className="quest-section" key={group.key}>
+                    {(grouping === "location" || category === "all") && (
                       <div className="quest-section-heading">
                         <div>
-                          <h3>{CATEGORY_DETAILS[item].label}</h3>
-                          <p>{CATEGORY_DETAILS[item].subtitle}</p>
+                          <h3>{group.label}</h3>
+                          {grouping === "category" && (
+                            <p>{CATEGORY_DETAILS[group.key as QuestCategory].subtitle}</p>
+                          )}
                         </div>
                         <ChevronRight size={17} aria-hidden="true" />
                       </div>
                     )}
                     <div className="quest-list">
-                      {items.map((quest) => (
-                        <QuestItem
-                          key={quest.id}
-                          quest={quest}
-                          onToggle={toggleQuest}
-                          onEdit={openEditQuest}
-                          onDelete={deleteQuest}
-                        />
-                      ))}
+                      {group.items.map((quest) => {
+                        const reorderItems = group.items.filter(
+                          (item) => item.category === quest.category,
+                        );
+                        const reorderIndex = reorderItems.findIndex(
+                          (item) => item.id === quest.id,
+                        );
+                        return (
+                          <QuestItem
+                            key={quest.id}
+                            quest={quest}
+                            onToggle={toggleQuest}
+                            onEdit={openEditQuest}
+                            onDelete={deleteQuest}
+                            onMove={(direction) =>
+                              void moveQuest(quest, reorderItems, direction)
+                            }
+                            canMoveUp={reorderIndex > 0}
+                            canMoveDown={reorderIndex < reorderItems.length - 1}
+                            showCategory={grouping === "location"}
+                          />
+                        );
+                      })}
                     </div>
                   </section>
                 );
